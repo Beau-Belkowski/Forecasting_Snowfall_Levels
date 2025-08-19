@@ -1,0 +1,527 @@
+---
+title: "Stationary_And_ACF"
+author: "Beau Belkowski"
+date: "2025-03-13"
+output:
+  pdf_document:
+    latex_engine: xelatex
+---
+
+
+
+```{r}
+# Loading necessary libraries
+library(ggplot2)
+library(tidyverse)
+library(forecast)
+library(tseries)
+library(zoo)
+library(readr)
+library(lubridate)
+```
+
+
+```{r}
+# Loading in Yearly Total Snowfall Data
+snow <- read.csv("/Users/beaubelkowski/Downloads/MQT_Snow_Data1.csv", header = FALSE, col.names = c("Year", "Snow"))
+
+# Filling in a missing value to avoid errors
+snow <- na.approx(snow)
+snow <- as.data.frame(snow)
+snow
+```
+```{r}
+# Time Series plot of yearly snowfall totals
+plot(snow$Year, snow$Snow, type = "o", main = 'Total Snowfall per Year', 
+     xlab = 'Year', ylab = 'Total Snowfall (Inches)')
+
+# Plotting Time Series for monthly average snow depth 
+ggplot(snow, aes(x = Year, y = Snow)) +
+  geom_line(color = 'blue') +
+  labs(title = "Total Snowfall Over Time",
+       x = "Year",
+       y = "Snowfall (Inches)") +
+  theme_minimal()
+
+```
+```{r}
+# ACF and PACF of yearly snowfall totals
+acf(snow$Snow)
+pacf(snow$Snow)
+```
+
+```{r}
+# Loading in Monthly average Snow Depth data
+depth <- read.csv('/Users/beaubelkowski/Downloads/Snow_Depth_Transformed.csv')
+
+# Creating Dates in the dataframe
+depth$Date <- as.Date(paste(depth$Year, depth$Month, "01", sep="-"), format="%Y-%m-%d")
+
+# Plotting Time Series for monthly average snow depth 
+ggplot(depth, aes(x = Date, y = Value)) +
+  geom_line(color = 'blue') +
+  labs(title = "Snow Depth Over Time",
+       x = "Year",
+       y = "Snow Depth (Inches)") +
+  theme_minimal()
+
+```
+```{r}
+# Plotting ACF and PACF plots for monthly average snow depth time series
+acf(depth$Value)
+pacf(depth$Value)
+```
+
+
+```{r}
+# Loading in monthly temperature averages
+temps <- read.csv('/Users/beaubelkowski/Downloads/Transformed_Temperatures.csv')
+
+# Adding dates to the dataframe
+temps$Date <- as.Date(paste(temps$Year, temps$Month, "01", sep="-"), format="%Y-%m-%d")
+
+# Plotting the time series for monthly average temperature
+ggplot(temps, aes(x = Date, y = Value)) +
+  geom_line(color = 'blue') +
+  labs(title = "Temperature Over Time",
+       x = "Year",
+       y = "Temperature") +
+  theme_minimal()
+
+```
+```{r}
+# Plotting ACF and PACF of the monthly average temperature time series
+acf(temps$Value)
+pacf(temps$Value)
+```
+```{r}
+# Making new dataframe to not mess up the origional
+data <- snow
+
+# Previewing the data
+head(data)
+str(data)
+
+# Changing column names to make more readable
+colnames(data) <- c("Year", "Snowfall")
+
+# Converting to a time series object
+start_year <- min(data$Year)
+end_year <- max(data$Year)
+snow_ts1 <- ts(data$Snowfall, start = start_year, end = end_year, frequency = 1)
+
+# Plotting the time series
+autoplot(snow_ts1) +
+  ggtitle("Total Snowfall in Marquette, MI") +
+  xlab("Year") + ylab("Snowfall (inches)")
+
+# Checking for stationarity
+adf.test(snow_ts1)
+
+# Plotting ACF and PACF
+acf(snow_ts1)
+pacf(snow_ts1)
+
+# Fitting an ARIMA model 
+fit <- auto.arima(snow_ts1, d = 1, seasonal = FALSE, stepwise = FALSE, approximation = FALSE)
+summary(fit)
+
+# Creating Diagnostic plots
+checkresiduals(fit)
+
+# Forecasting the next 10 years
+forecasted <- forecast(fit, h = 10)
+
+# Plotting the forecast
+autoplot(forecasted) +
+  ggtitle("Forecast of Total Snowfall in Marquette, MI") +
+  xlab("Year") + ylab("Snowfall (inches)")
+
+# Printing the forecast values
+print(forecasted)
+
+
+# Origionally auto.arima did not apply any differencing which mean't that the data was not stationary
+# To fix this I forced auto.arima to apply differencing and it made the data stationary and improved the model
+# This was essential because ARIMA models assume stationarity
+```
+
+
+
+
+
+
+```{r}
+# Creating data frames include 10 years of past data and 25 years of past data
+snow_25 <- snow %>%
+  filter(Year > 1997)
+snow_10 <- snow %>%
+  filter(Year > 2012)
+```
+
+
+
+```{r}
+# Extracting Average snowfall totals from each group of years
+historical_avg1 <- mean(snow$Snow, na.rm = TRUE)
+tenyear_avg <- mean(snow_10$Snow, na.rm = TRUE)
+twentyfiveyear_avg <- mean(snow_25$Snow, na.rm = TRUE)
+forecast_avg1 <- mean(mean(forecasted$mean), na.rm = TRUE)
+
+# Printing these totals
+historical_avg1
+tenyear_avg
+twentyfiveyear_avg
+forecast_avg1
+
+# Creating data frame to make plotting easier
+comparison_df1 <- data.frame(
+  Period = c("Full Historical", "Last 25 Years", "Last 10 Years", "Forecasted"),
+  AvgMonths = c(historical_avg1, twentyfiveyear_avg, tenyear_avg, forecast_avg1)
+)
+
+# Plotting the comparison between years
+ggplot(comparison_df1, aes(x = Period, y = AvgMonths, fill = Period)) +
+  geom_col(width = 0.6) +
+  geom_text(aes(label = round(AvgMonths, 2)), vjust = -0.5, size = 4) +
+  labs(title = "Average Total Snowfall in Inches",
+       y = "Snowfall (Inches)", x = NULL) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 20, hjust = 1))
+
+
+# Printing percent difference values
+((forecast_avg1 - historical_avg1) / historical_avg1) * 100
+((forecast_avg1 - twentyfiveyear_avg) / twentyfiveyear_avg) * 100
+((forecast_avg1 - tenyear_avg) / tenyear_avg) * 100
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+```{r}
+# Load necessary libraries
+library(tidyverse)
+library(forecast)
+library(tseries)
+library(lubridate)
+
+# Creating new data frame to not mess up the original
+data <- depth
+
+# Checking the structure of the dataset
+str(data)
+head(data)
+
+# Changing the data variable into a date data type
+data$Date <- as.Date(data$Date)
+
+# Extracting year and month 
+data$Year <- year(data$Date)
+data$Month <- month(data$Date)
+
+# Plotting raw data
+ggplot(data, aes(x = Date, y = Value)) +
+  geom_line(color = "blue") +
+  labs(title = "Average Snow Depth in Marquette, MI",
+       x = "Date", y = "Snow Depth (inches)")
+
+# Converting to time series with a monthly frequency
+start_year <- min(data$Year)
+start_month <- min(data$Month[data$Year == start_year])
+snow_ts <- ts(data$Value, start = c(start_year, start_month), frequency = 12)
+
+# Applying seasonal decomposition
+decomp <- stl(snow_ts, s.window = "periodic")
+autoplot(decomp)
+
+# Using ADF test for stationarity
+adf.test(snow_ts)
+
+# Plotting the ACF and PACF
+acf(snow_ts)
+pacf(snow_ts)
+
+# Fitting seasonal ARIMA model
+fit_sarima <- auto.arima(snow_ts, seasonal = TRUE, stepwise = FALSE, approximation = FALSE)
+summary(fit_sarima)
+
+# Checking residuals
+checkresiduals(fit_sarima)
+
+# Forecasting for next 10 years (10*12 = 120 months)
+forecast_horizon <- 10 * 12
+forecasted <- forecast(fit_sarima, h = forecast_horizon)
+
+# Plotting the forecast
+autoplot(forecasted) +
+  ggtitle("Forecast of Average Snow Depth in Marquette, MI (Next 25 Years)") +
+  xlab("Year") + ylab("Snow Depth (inches)")
+
+```
+
+
+
+
+
+
+
+
+```{r}
+# Extracting year and month from Date
+data$Year <- year(data$Date)
+data$Month <- month(data$Date)
+
+# Filtering for months with snow depth ≥ 10 inches
+historical_10plus <- data %>%
+  filter(Value >= 10)
+
+# Counting months per year with ≥10" snow depth
+historical_counts <- historical_10plus %>%
+  group_by(Year) %>%
+  summarise(MonthsWithSnowDepth10Plus = n())
+
+# Extracting full historical average
+historical_avg <- mean(historical_counts$MonthsWithSnowDepth10Plus, na.rm = TRUE)
+
+# Getting the latest year in the dataset
+latest_year <- max(historical_counts$Year, na.rm = TRUE)
+
+# Calculating the average over last 10 years
+historical_10yr <- historical_counts %>%
+  filter(Year >= (latest_year - 9))
+historical_10yr_avg <- mean(historical_10yr$MonthsWithSnowDepth10Plus, na.rm = TRUE)
+
+# Calculating the average over last 5 years
+historical_5yr <- historical_counts %>%
+  filter(Year >= (latest_year - 4))
+historical_5yr_avg <- mean(historical_5yr$MonthsWithSnowDepth10Plus, na.rm = TRUE)
+
+
+# Extracting forecasted values
+forecast_values <- as.numeric(forecasted$mean)
+
+# Generating future dates for the forecast horizon
+future_dates <- seq.Date(from = max(data$Date) %m+% months(1), 
+                         by = "month", length.out = length(forecast_values))
+
+# Creating a data frame with forecast values and dates
+forecast_df <- data.frame(
+  Date = future_dates,
+  ForecastedSnowDepth = forecast_values,
+  Year = year(future_dates),
+  Month = month(future_dates)
+)
+
+# Filtering for months with snow depth >10 inches
+forecast_10plus <- forecast_df %>%
+  filter(ForecastedSnowDepth >= 10)
+
+# Counting how many months in each year the snow depth is >10 inches
+forecast_counts <- forecast_10plus %>%
+  group_by(Year) %>%
+  summarise(MonthsWithSnowDepth10Plus = n())
+
+# Finding the average of the counts
+forecast_avg <- mean(forecast_counts$MonthsWithSnowDepth10Plus, na.rm = TRUE)
+
+
+# Printing averages
+cat("Historical (Full) avg. months/year with ≥10\" snow:", round(historical_avg, 2), "\n")
+cat("Last 25 Years avg. months/year with ≥10\" snow:", round(historical_10yr_avg, 2), "\n")
+cat("Last 10 Years avg. months/year with ≥10\" snow:", round(historical_5yr_avg, 2), "\n")
+cat("Forecasted avg. months/year with ≥10\" snow:", round(forecast_avg, 2), "\n")
+
+
+# Creating a data frame to make plotting easier
+comparison_df <- data.frame(
+  Period = c("Full Historical", "Last 10 Years", "Last 5 Years", "Forecasted"),
+  AvgMonths = c(historical_avg, historical_10yr_avg, historical_5yr_avg, forecast_avg)
+)
+
+# Plotting the results
+ggplot(comparison_df, aes(x = Period, y = AvgMonths, fill = Period)) +
+  geom_col(width = 0.6)+
+  geom_text(aes(label = round(AvgMonths, 2)), vjust = -0.5, size = 4) +
+  labs(title = "Average Number of Months per Year with greater than or equal to\n10 inches Snow Depth",
+       y = "Average Months", x = NULL) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 20, hjust = 1))
+
+
+# Printing percentage difference values
+((forecast_avg - historical_avg) / historical_avg) * 100
+((forecast_avg - historical_10yr_avg) / historical_10yr_avg) * 100
+((forecast_avg - historical_5yr_avg) / historical_5yr_avg) * 100
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+```{r}
+# Creating new data frame to make analysis easier
+temps$Temperature <- temps$Value
+New_temps <- temps %>%
+  select(Date, Temperature) %>%
+  arrange(Date)
+
+```
+
+
+```{r}
+# Creating new data frame to not mess up the origional
+temp_data <- New_temps
+
+# Checking the structure
+str(temp_data)
+head(temp_data)
+
+# Cleaning and preparing the time series data
+temp_data <- temp_data %>%
+  mutate(
+    Date = as.Date(Date),
+    Temperature = as.numeric(Temperature)
+  ) %>%
+  filter(!is.na(Date) & !is.na(Temperature))
+
+# Converting to time series object with a monthly frequency
+start_year <- year(min(temp_data$Date))
+start_month <- month(min(temp_data$Date))
+temp_ts <- ts(temp_data$Temperature, start = c(start_year, start_month), frequency = 12)
+
+# Plotting the original time series
+autoplot(temp_ts) +
+  ggtitle("Monthly Average Temperature - Marquette, MI") +
+  xlab("Year") + ylab("Temperature")
+
+# Testing for stationarity
+adf.test(temp_ts)
+
+# Determining differencing needs
+d <- ndiffs(temp_ts)
+D <- nsdiffs(temp_ts)
+cat("Differencing (non-seasonal):", d, "\n")
+cat("Differencing (seasonal):", D, "\n")
+
+# Fitting Seasonal ARIMA model automatically
+model <- auto.arima(temp_ts, seasonal = TRUE, stepwise = FALSE, approximation = FALSE)
+summary(model)
+
+# Creating Diagnostic plots and residual checks
+checkresiduals(model)
+
+# Forecasting next 10 years (120 months)
+forecast_10yr <- forecast(model, h = 120)
+
+# Plotting the forecast
+autoplot(forecast_10yr) +
+  ggtitle("10-Year Forecast of Monthly Avg. Temperature") +
+  xlab("Year") + ylab("Forecasted Temperature")
+
+```
+
+```{r}
+# for some reason the adf test was not printing in the code chunk above so I redid it here
+adf.test(temp_ts)
+```
+
+
+
+
+```{r}
+# Ensuring Date and Temperature columns are correct
+temp_data$Date <- as.Date(temp_data$Date)
+temp_data$Temperature <- as.numeric(temp_data$Temperature)
+
+# Adding Year and Month columns
+temp_data$Year <- year(temp_data$Date)
+temp_data$Month <- month(temp_data$Date)
+
+# Filtering for temperatures below freezing
+historical_below_32 <- temp_data %>% filter(Temperature < 32)
+
+# Getting latest year in dataset
+latest_year <- max(temp_data$Year)
+
+# Creating a function to help with finding avg months below 32°F per year
+avg_freezing_months <- function(df, start_year, end_year) {
+  df %>%
+    filter(Year >= start_year & Year <= end_year) %>%
+    group_by(Year) %>%
+    summarise(MonthsBelow32 = n()) %>%
+    summarise(AvgMonths = mean(MonthsBelow32)) %>%
+    pull(AvgMonths)
+}
+
+# Applying the function to identify historical averages
+full_hist_avg <- avg_freezing_months(historical_below_32, min(temp_data$Year), latest_year)
+last10_avg <- avg_freezing_months(historical_below_32, latest_year - 9, latest_year)
+last5_avg <- avg_freezing_months(historical_below_32, latest_year - 4, latest_year)
+
+
+# Creating forecast date sequence for monthly forecast
+forecast_dates <- seq(from = as.Date(paste0(latest_year + 1, "-01-01")), by = "month", length.out = 120)
+forecast_df <- data.frame(Date = forecast_dates,
+                          ForecastedTemp = as.numeric(forecast_10yr$mean))
+
+forecast_df$Year <- year(forecast_df$Date)
+
+# Counting forecasted months below freezing
+forecast_below_32 <- forecast_df %>% filter(ForecastedTemp < 32)
+
+forecast_avg <- forecast_below_32 %>%
+  group_by(Year) %>%
+  summarise(MonthsBelow32 = n()) %>%
+  summarise(AvgMonths = mean(MonthsBelow32)) %>%
+  pull(AvgMonths)
+
+# Creating a data frame to make plotting easier
+compare_df <- data.frame(
+  Period = c("Full Historical", "Last 10 Years", "Last 5 Years", "Forecasted"),
+  AvgMonthsBelow32 = c(full_hist_avg, last10_avg, last5_avg, forecast_avg)
+)
+
+# Plotting the data
+ggplot(compare_df, aes(x = Period, y = AvgMonthsBelow32, fill = Period)) +
+  geom_col(width = 0.6) +
+  geom_text(aes(label = round(AvgMonthsBelow32, 2)), vjust = -0.5, size = 4) +
+  labs(title = "Average Number of Months per Year Below 32 degrees Fahrenheit",
+       y = "Average Freezing Months", x = NULL) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 20, hjust = 1))
+
+
+# Printing the percent difference values
+((forecast_avg - full_hist_avg) / full_hist_avg) * 100
+((forecast_avg - last10_avg) / last10_avg) * 100
+((forecast_avg - last5_avg) / last5_avg) * 100
+
+```
+
