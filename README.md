@@ -1,6 +1,6 @@
 # Snowfall Forecasting
 
-### Project Inspiration-
+### Project Inspiration -
 
 I did the project as a final project for a time series analysis class I took in the spring of 2025. 
 I have a deep personal connection to the topic of this project because it demonstrates a real life 
