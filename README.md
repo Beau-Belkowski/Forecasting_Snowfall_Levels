@@ -9,6 +9,8 @@ for my hometown.
 
 ### Files
 
-The RMD file is where all of the coding work was done for this project. \
-The pdf file is a full report explaining the theory behind the code.   \
-The powerpoint file is the presentation I used for class showcasing the highlights of the results.  
+STT_844_Project.Rmd: This is where all of the coding work was done for this project. 
+
+STT_844_Project_Write-Up.pdf: This is a full report explaining the theory behind the code.   
+
+STT_844_Project_Presentation.pptx: This is the presentation I used for class showcasing the highlights of the results.  
