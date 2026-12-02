@@ -9,7 +9,7 @@ income. I found it invigorating to be able to use my new skills to answer such a
 for my hometown.
 
 
-### Files
+### Files -
 
 STT_844_Project.Rmd: This is where all of the coding work was done for this project. 
 
